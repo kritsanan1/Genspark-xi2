@@ -1,0 +1,77 @@
+# Docker Compose for PhinIsan-Recognizer
+# Thai Traditional Isan Phin Music Pattern Recognition
+
+version: '3.8'
+
+services:
+  phinisan-app:
+    build: .
+    container_name: phinisan-recognizer
+    ports:
+      - "7860:7860"
+    volumes:
+      - ./dataset:/app/dataset
+      - ./models:/app/models
+      - ./logs:/app/logs
+      - ./exports:/app/exports
+      - ./audio_samples:/app/audio_samples
+    environment:
+      - PYTHONUNBUFFERED=1
+      - GRADIO_SERVER_NAME=0.0.0.0
+      - GRADIO_SERVER_PORT=7860
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:7860')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Optional: TensorBoard for monitoring
+  tensorboard:
+    image: tensorflow/tensorflow:latest
+    container_name: phinisan-tensorboard
+    ports:
+      - "6006:6006"
+    volumes:
+      - ./logs:/logs
+    command: tensorboard --logdir=/logs --host=0.0.0.0 --port=6006
+    restart: unless-stopped
+    profiles:
+      - monitoring
+
+  # Optional: Jupyter notebook for development
+  jupyter:
+    build: .
+    container_name: phinisan-jupyter
+    ports:
+      - "8888:8888"
+    volumes:
+      - ./:/app
+      - ./notebooks:/app/notebooks
+    environment:
+      - PYTHONUNBUFFERED=1
+    command: jupyter notebook --ip=0.0.0.0 --port=8888 --no-browser --allow-root --NotebookApp.token='' --NotebookApp.password=''
+    restart: unless-stopped
+    profiles:
+      - development
+
+  # Optional: Redis for caching (if needed)
+  redis:
+    image: redis:7-alpine
+    container_name: phinisan-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    profiles:
+      - cache
+
+volumes:
+  redis_data:
+    driver: local
+
+networks:
+  default:
+    name: phinisan-network
